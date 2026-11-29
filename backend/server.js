@@ -7,6 +7,7 @@ import dotenv from 'dotenv'
 import connectDB from './config/db.js'
 import authRoutes from './routes/authRoutes.js'
 // import testRoutes from './routes/testRoutes.js'
+import parkingLocationRoutes from './routes/parkingLocationRoutes.js'
 
 dotenv.config()
 
@@ -30,6 +31,8 @@ app.use(express.json())
 // Authentication routes
 app.use('/api/auth', authRoutes)
 // app.use('/api/test', testRoutes)
+
+app.use('/api/parking-locations', parkingLocationRoutes)
 
 // Basic rate limiting
 const limiter = rateLimit({
