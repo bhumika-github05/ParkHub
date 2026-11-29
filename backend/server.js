@@ -4,6 +4,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import dotenv from 'dotenv'
+import connectDB from './config/db.js'
 
 dotenv.config()
 
@@ -62,6 +63,12 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 5000
 
-app.listen(PORT, () => {
-  console.log(`ParkHub server running on http://localhost:${PORT}`)
-})
+const startServer = async () => {
+  await connectDB()
+
+  app.listen(PORT, () => {
+    console.log(`ParkHub server running on http://localhost:${PORT}`)
+  })
+}
+
+startServer()
