@@ -1,6 +1,5 @@
 
 import { useState } from 'react'
-
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ParkingSlot from '../components/ParkingSlot'
@@ -14,15 +13,17 @@ import {
   ShieldCheck,
   CalendarDays,
   ArrowRight,
-  CheckCircle2,
+  Zap,
+  Navigation,
+  ArrowUpRight,
 } from 'lucide-react'
 
 function Home() {
   const [vehicle, setVehicle] = useState('Car')
   const [location, setLocation] = useState('')
+  const [parkingDate, setParkingDate] = useState('')
   const [searchMessage, setSearchMessage] = useState('')
 
-  // Handle parking search form
   const handleSearch = (e) => {
     e.preventDefault()
 
@@ -31,231 +32,351 @@ function Home() {
       return
     }
 
+    if (!parkingDate) {
+      setSearchMessage('Please select your parking date.')
+      return
+    }
+
     setSearchMessage(
-      `Searching for ${vehicle} parking near ${location}...`
+      `Searching for ${vehicle} parking near ${location} on ${parkingDate}...`
     )
   }
 
-  // Features displayed on the home page
   const features = [
     {
-      icon: MapPin,
-      title: 'Easy Location Search',
-      description: 'Find parking spaces near your destination.',
+      icon: Navigation,
+      title: 'Find Your Destination',
+      description:
+        'Discover registered parking facilities around your destination with location-based search.',
+      number: '01',
     },
     {
       icon: ShieldCheck,
-      title: 'Secure Reservations',
-      description: 'Reserve your parking space in advance.',
+      title: 'Reserve With Confidence',
+      description:
+        'Choose your preferred parking space and reserve it for your planned visit.',
+      number: '02',
     },
     {
-      icon: Clock,
-      title: 'Save Your Time',
-      description: 'Avoid searching for parking after arrival.',
+      icon: Zap,
+      title: 'A Smarter Experience',
+      description:
+        'Save time with organized bookings, digital payments and convenient parking management.',
+      number: '03',
     },
   ]
 
-  // Steps explaining how ParkHub works
   const steps = [
     {
       number: '01',
-      title: 'Search',
-      description: 'Enter your destination and find nearby parking.',
+      title: 'Discover',
+      description:
+        'Enter your destination and explore available parking facilities.',
     },
     {
       number: '02',
-      title: 'Select',
-      description: 'Choose your preferred parking space and time.',
+      title: 'Choose',
+      description:
+        'Select your vehicle, preferred slot and parking duration.',
     },
     {
       number: '03',
-      title: 'Book',
-      description: 'Confirm your booking and enjoy hassle-free parking.',
+      title: 'Park',
+      description:
+        'Confirm your reservation and enjoy a smoother parking experience.',
     },
   ]
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
+    <div className="min-h-screen overflow-hidden bg-[#F4F8FC] text-slate-900 transition-colors duration-300 dark:bg-[#071827] dark:text-white">
 
-      {/* Reusable Navigation Component */}
       <Navbar />
 
-      {/* Hero Section */}
-      <section id="home" className="relative overflow-hidden bg-slate-950">
-        <div className="absolute -right-32 -top-32 h-96 w-96 rounded-full bg-blue-600/20 blur-3xl" />
+      {/* HERO SECTION */}
+      <section id="home" className="relative overflow-hidden">
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
+        <div className="pointer-events-none absolute -right-40 -top-40 h-[550px] w-[550px] rounded-full bg-cyan-300/20 blur-[120px] dark:bg-cyan-400/10" />
 
-          <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-2 text-sm text-blue-300">
-              <CheckCircle2 size={16} />
-              Smart Parking Made Simple
+        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 py-20 md:grid-cols-2 md:py-28">
+
+          {/* HERO CONTENT */}
+          <div className="relative z-10">
+
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 text-sm font-semibold text-cyan-700 dark:text-cyan-300">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-500" />
+              THE FUTURE OF SMART PARKING
             </div>
 
-            <h1 className="text-4xl font-extrabold leading-tight text-white md:text-6xl">
-              Parking Made
-              <span className="block text-blue-400">
-                Simple & Smart.
+            <h1 className="max-w-2xl text-5xl font-extrabold leading-[1.12] tracking-tight md:text-7xl">
+              Parking,
+              <span className="block text-cyan-500">
+                Without the
               </span>
+              Uncertainty.
             </h1>
 
-            <p className="mt-6 max-w-lg text-lg leading-8 text-slate-300">
-              Find, reserve and manage parking spaces with ease.
-              ParkHub makes your parking experience faster,
-              smarter and stress-free.
+            <p className="mt-7 max-w-lg text-base leading-8 text-slate-600 dark:text-slate-400 md:text-lg">
+              Your destination is waiting. Find parking, reserve
+              your space and manage every journey with ParkHub.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="mt-9 flex flex-wrap items-center gap-4">
+
               <a
                 href="#search"
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 font-bold text-white hover:bg-blue-700"
+                className="group inline-flex items-center gap-3 rounded-xl bg-cyan-400 px-7 py-4 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-1 hover:bg-cyan-300"
               >
-                Find Parking <ArrowRight size={19} />
+                Find Your Parking
+                <ArrowUpRight size={20} />
               </a>
 
               <a
                 href="#how-it-works"
-                className="rounded-xl border border-slate-600 px-6 py-3.5 font-semibold text-white hover:bg-slate-800"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-6 py-4 font-semibold transition hover:border-cyan-500 dark:border-slate-700 dark:hover:border-cyan-400"
               >
-                Learn More
+                Explore ParkHub
+                <ArrowRight size={18} />
               </a>
+
             </div>
 
-            <div className="mt-10 flex flex-wrap gap-7 text-sm text-slate-300">
+            <div className="mt-10 flex flex-wrap gap-7 text-sm text-slate-600 dark:text-slate-400">
+
               <span className="flex items-center gap-2">
-                <ShieldCheck className="text-blue-400" size={19} />
-                Secure Booking
+                <ShieldCheck size={19} className="text-cyan-500" />
+                Secure Reservations
               </span>
 
               <span className="flex items-center gap-2">
-                <Clock className="text-blue-400" size={19} />
-                Save Time
+                <Clock size={19} className="text-cyan-500" />
+                Time-Saving
               </span>
+
             </div>
+
           </div>
 
-          {/* Parking Slot Preview */}
-          <div className="flex justify-center">
-            <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-6 shadow-2xl backdrop-blur">
+          {/* PARKING DASHBOARD VISUAL */}
+          <div className="relative mx-auto w-full max-w-xl">
 
-              <div className="mb-5 flex items-center justify-between">
+            <div className="absolute -inset-5 rounded-[40px] bg-cyan-400/10 blur-3xl" />
+
+            <div className="relative rounded-[30px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-[#102B40] md:p-7">
+
+              {/* Dashboard Header */}
+              <div className="flex items-center justify-between">
+
                 <div>
-                  <p className="text-sm text-slate-400">
-                    Welcome to
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
+                    PARKHUB / DASHBOARD
                   </p>
-                  <h2 className="text-2xl font-bold text-white">
-                    ParkHub
+
+                  <h2 className="mt-2 text-2xl font-bold">
+                    Parking Overview
                   </h2>
                 </div>
 
-                <div className="rounded-xl bg-blue-500/20 p-3 text-blue-400">
-                  <CarFront size={32} />
+                <div className="rounded-2xl bg-cyan-400/15 p-3 text-cyan-600 dark:text-cyan-300">
+                  <CarFront size={30} />
                 </div>
+
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                {['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map(
-                  (slot, index) => (
-                    <ParkingSlot
-                      key={slot}
-                      slot={slot}
-                      occupied={index === 2 || index === 4}
-                    />
-                  )
-                )}
+              {/* Parking Slot Preview */}
+              <div className="mt-7 rounded-2xl bg-[#071827] p-5 text-white">
+
+                <div className="flex items-center justify-between">
+
+                  <div>
+                    <p className="text-sm text-slate-400">
+                      Parking facility preview
+                    </p>
+
+                    <h3 className="mt-1 text-xl font-bold">
+                      Your space awaits.
+                    </h3>
+                  </div>
+
+                  <MapPin className="text-cyan-400" size={25} />
+
+                </div>
+
+                <div className="mt-7 grid grid-cols-3 gap-3">
+
+                  {['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].map(
+                    (slot, index) => (
+                      <ParkingSlot
+                        key={slot}
+                        slot={slot}
+                        occupied={index === 2 || index === 4}
+                      />
+                    )
+                  )}
+
+                </div>
+
+                {/* Slot Legend */}
+                <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-xs">
+
+                  <span className="flex items-center gap-2 text-slate-300">
+                    <span className="h-2.5 w-2.5 rounded-full bg-green-400" />
+                    Available
+                  </span>
+
+                  <span className="flex items-center gap-2 text-slate-300">
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+                    Occupied
+                  </span>
+
+                </div>
+
+                <p className="mt-3 text-[10px] text-slate-500">
+                  Illustrative parking layout
+                </p>
+
               </div>
 
-              <div className="mt-5 flex justify-between text-xs text-slate-300">
-                <span>Available slots</span>
-                <span className="font-bold text-green-400">
-                  4 / 6
-                </span>
+              {/* Information Cards */}
+              <div className="mt-5 grid grid-cols-2 gap-3">
+
+                <div className="min-w-0 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Booking experience
+                  </p>
+
+                  <p className="mt-2 text-base font-bold">
+                    Simple & Secure
+                  </p>
+                </div>
+
+                <div className="min-w-0 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Platform access
+                  </p>
+
+                  <p className="mt-2 text-base font-bold">
+                    Anytime, Anywhere
+                  </p>
+                </div>
+
               </div>
 
             </div>
+
           </div>
 
         </div>
       </section>
 
-      {/* Parking Search Section */}
+      {/* SEARCH SECTION */}
       <section
         id="search"
-        className="relative mx-auto -mt-1 max-w-6xl px-6 py-12"
+        className="relative mx-auto max-w-7xl scroll-mt-24 px-6 py-16"
       >
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-xl md:p-8">
 
-          <h2 className="mb-6 text-2xl font-bold">
-            Find Your Parking Space
-          </h2>
+        <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/50 dark:border-slate-700 dark:bg-[#102B40] dark:shadow-black/20 md:p-10">
+
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+                START YOUR JOURNEY
+              </p>
+
+              <h2 className="mt-2 text-3xl font-extrabold">
+                Where are you going?
+              </h2>
+
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                Find a parking facility near your destination.
+              </p>
+            </div>
+
+            <div className="hidden rounded-2xl bg-cyan-400/10 p-4 text-cyan-600 dark:text-cyan-300 sm:block">
+              <Navigation size={30} />
+            </div>
+
+          </div>
 
           <form onSubmit={handleSearch}>
-            <div className="grid gap-5 md:grid-cols-3">
 
-              {/* Location Input */}
+            <div className="grid gap-6 md:grid-cols-3">
+
+              {/* LOCATION */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-600">
-                  Parking Location
+                <label className="mb-3 block text-sm font-bold">
+                  Destination
                 </label>
 
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-4">
-                  <MapPin className="text-blue-600" size={20} />
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition focus-within:border-cyan-500 dark:border-slate-600 dark:bg-[#071827]">
+
+                  <MapPin className="shrink-0 text-cyan-500" size={21} />
 
                   <input
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Enter your location"
-                    className="w-full py-3.5 outline-none"
+                    placeholder="Enter city or location"
+                    className="w-full bg-transparent py-4 text-sm outline-none placeholder:text-slate-400"
                   />
+
                 </div>
               </div>
 
-              {/* Vehicle Selection */}
+              {/* VEHICLE */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-600">
-                  Vehicle Type
+                <label className="mb-3 block text-sm font-bold">
+                  Select Vehicle
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex gap-3">
+
                   <button
                     type="button"
                     onClick={() => setVehicle('Car')}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-3.5 font-semibold ${
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-4 font-semibold transition ${
                       vehicle === 'Car'
-                        ? 'border-blue-600 bg-blue-50 text-blue-600'
-                        : 'border-slate-200 text-slate-600'
+                        ? 'border-cyan-500 bg-cyan-400/15 text-cyan-700 dark:text-cyan-300'
+                        : 'border-slate-200 text-slate-500 dark:border-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    <CarFront size={19} /> Car
+                    <CarFront size={20} />
+                    Car
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setVehicle('Bike')}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-3.5 font-semibold ${
+                    className={`flex flex-1 items-center justify-center gap-2 rounded-xl border py-4 font-semibold transition ${
                       vehicle === 'Bike'
-                        ? 'border-blue-600 bg-blue-50 text-blue-600'
-                        : 'border-slate-200 text-slate-600'
+                        ? 'border-cyan-500 bg-cyan-400/15 text-cyan-700 dark:text-cyan-300'
+                        : 'border-slate-200 text-slate-500 dark:border-slate-600 dark:text-slate-400'
                     }`}
                   >
-                    <Bike size={19} /> Bike
+                    <Bike size={20} />
+                    Bike
                   </button>
+
                 </div>
               </div>
 
-              {/* Parking Date */}
+              {/* DATE */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-600">
+                <label className="mb-3 block text-sm font-bold">
                   Parking Date
                 </label>
 
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-4">
-                  <CalendarDays className="text-blue-600" size={20} />
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 transition focus-within:border-cyan-500 dark:border-slate-600 dark:bg-[#071827]">
+
+                  <CalendarDays className="shrink-0 text-cyan-500" size={21} />
 
                   <input
                     type="date"
-                    className="w-full py-3.5 outline-none"
+                    value={parkingDate}
+                    onChange={(e) => setParkingDate(e.target.value)}
+                    min={new Date().toLocaleDateString('en-CA')}
+                    className="w-full bg-transparent py-4 text-sm outline-none"
                   />
+
                 </div>
               </div>
 
@@ -263,14 +384,16 @@ function Home() {
 
             <button
               type="submit"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-bold text-white hover:bg-blue-700"
+              className="mt-7 flex w-full items-center justify-center gap-3 rounded-xl bg-cyan-400 py-4 font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5 hover:bg-cyan-300"
             >
-              <Search size={20} /> Search Parking
+              <Search size={21} />
+              Find Available Parking
+              <ArrowRight size={20} />
             </button>
 
             {searchMessage && (
               <p
-                className="mt-3 text-center text-sm text-blue-600"
+                className="mt-4 rounded-xl bg-cyan-400/10 p-3 text-center text-sm text-cyan-700 dark:text-cyan-300"
                 role="status"
               >
                 {searchMessage}
@@ -278,93 +401,174 @@ function Home() {
             )}
 
           </form>
+
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="mx-auto max-w-7xl px-6 py-16">
+      {/* FEATURES SECTION */}
+      <section
+        id="features"
+        className="mx-auto max-w-7xl scroll-mt-24 px-6 py-20"
+      >
 
-        <div className="text-center">
-          <p className="font-bold uppercase tracking-widest text-blue-600">
-            Why ParkHub?
+        <div className="max-w-2xl">
+
+          <p className="font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+            THE PARKHUB ADVANTAGE
           </p>
 
-          <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
-            Parking Made Effortless
+          <h2 className="mt-4 text-3xl font-extrabold leading-tight md:text-5xl">
+            Less searching.
+            <span className="block text-cyan-500">
+              More moving.
+            </span>
           </h2>
 
-          <p className="mx-auto mt-4 max-w-xl text-slate-500">
-            Everything you need for a convenient and reliable
-            parking experience.
+          <p className="mt-5 leading-8 text-slate-500 dark:text-slate-400">
+            ParkHub brings parking discovery, reservations and
+            management together in one convenient platform.
           </p>
+
         </div>
 
-        <div className="mt-12 grid gap-7 md:grid-cols-3">
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+
           {features.map((feature) => {
             const Icon = feature.icon
 
             return (
               <div
-                key={feature.title}
-                className="rounded-2xl border border-slate-100 p-8 transition hover:-translate-y-1 hover:shadow-xl"
+                key={feature.number}
+                className="group rounded-3xl border border-slate-200 bg-white p-8 transition duration-300 hover:-translate-y-2 hover:border-cyan-400 hover:shadow-xl hover:shadow-cyan-500/10 dark:border-slate-700 dark:bg-[#102B40]"
               >
-                <div className="mb-5 inline-flex rounded-xl bg-blue-50 p-4 text-blue-600">
-                  <Icon size={28} />
+
+                <div className="flex items-center justify-between">
+
+                  <div className="rounded-2xl bg-cyan-400/15 p-4 text-cyan-600 dark:text-cyan-300">
+                    <Icon size={29} />
+                  </div>
+
+                  <span className="text-4xl font-extrabold text-slate-200 dark:text-slate-700">
+                    {feature.number}
+                  </span>
+
                 </div>
 
-                <h3 className="text-xl font-bold">
+                <h3 className="mt-7 text-xl font-bold">
                   {feature.title}
                 </h3>
 
-                <p className="mt-3 leading-7 text-slate-500">
+                <p className="mt-4 leading-7 text-slate-500 dark:text-slate-400">
                   {feature.description}
                 </p>
+
+                <div className="mt-6 flex items-center gap-2 text-sm font-bold text-cyan-600 transition group-hover:gap-3 dark:text-cyan-400">
+                  Discover more
+                  <ArrowRight size={17} />
+                </div>
+
               </div>
             )
           })}
-        </div>
 
+        </div>
       </section>
 
-      {/* How It Works Section */}
-      <section id="how-it-works" className="bg-slate-50 py-20">
+      {/* HOW IT WORKS */}
+      <section
+        id="how-it-works"
+        className="scroll-mt-24 bg-slate-100 py-20 dark:bg-[#0B2031]"
+      >
+
         <div className="mx-auto max-w-7xl px-6">
 
           <div className="text-center">
-            <p className="font-bold uppercase tracking-widest text-blue-600">
-              Simple Process
+
+            <p className="font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+              THREE SIMPLE STEPS
             </p>
 
-            <h2 className="mt-3 text-3xl font-extrabold md:text-4xl">
-              How ParkHub Works
+            <h2 className="mt-4 text-3xl font-extrabold md:text-5xl">
+              Your parking journey,
+              <span className="block text-cyan-500">
+                made easier.
+              </span>
             </h2>
+
+            <p className="mx-auto mt-5 max-w-xl leading-7 text-slate-500 dark:text-slate-400">
+              From discovering a facility to confirming your space,
+              ParkHub keeps the process simple.
+            </p>
+
           </div>
 
-          <div className="mt-12 grid gap-8 md:grid-cols-3">
-            {steps.map((step) => (
+          <div className="mt-14 grid gap-6 md:grid-cols-3">
+
+            {steps.map((step, index) => (
               <div
                 key={step.number}
-                className="rounded-2xl bg-white p-8 shadow-sm"
+                className="relative rounded-3xl border border-slate-200 bg-white p-8 dark:border-slate-700 dark:bg-[#102B40]"
               >
-                <span className="text-4xl font-extrabold text-blue-200">
+
+                <span className="text-5xl font-extrabold text-cyan-500/30">
                   {step.number}
                 </span>
 
-                <h3 className="mt-5 text-xl font-bold">
+                <h3 className="mt-7 text-2xl font-bold">
                   {step.title}
                 </h3>
 
-                <p className="mt-3 leading-7 text-slate-500">
+                <p className="mt-4 leading-7 text-slate-500 dark:text-slate-400">
                   {step.description}
                 </p>
+
+                {index !== 2 && (
+                  <div className="absolute right-7 top-10 hidden text-cyan-500 md:block">
+                    <ArrowRight size={25} />
+                  </div>
+                )}
+
               </div>
             ))}
+
           </div>
 
         </div>
       </section>
 
-      {/* Reusable Footer Component */}
+      {/* FINAL CALL TO ACTION */}
+      <section className="mx-auto max-w-7xl px-6 py-20">
+
+        <div className="relative overflow-hidden rounded-[30px] bg-[#071827] px-7 py-14 text-center text-white md:px-16 md:py-20">
+
+          <div className="absolute -right-20 -top-32 h-80 w-80 rounded-full bg-cyan-400/20 blur-[100px]" />
+
+          <div className="relative">
+
+            <p className="font-bold uppercase tracking-[0.2em] text-cyan-400">
+              YOUR NEXT JOURNEY STARTS HERE
+            </p>
+
+            <h2 className="mx-auto mt-5 max-w-3xl text-3xl font-extrabold leading-tight md:text-5xl">
+              Stop searching for parking.
+              <span className="block text-cyan-400">
+                Start moving smarter.
+              </span>
+            </h2>
+
+            <a
+              href="#search"
+              className="mt-9 inline-flex items-center gap-3 rounded-xl bg-cyan-400 px-7 py-4 font-bold text-slate-950 transition hover:-translate-y-1 hover:bg-cyan-300"
+            >
+              Find Your Parking
+              <ArrowUpRight size={20} />
+            </a>
+
+          </div>
+
+        </div>
+      </section>
+
       <Footer />
 
     </div>
