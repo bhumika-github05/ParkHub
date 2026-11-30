@@ -1,24 +1,41 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, MapPin, CheckCircle2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  MapPin,
+  CheckCircle2,
+  LoaderCircle,
+  AlertCircle,
+  Clock,
+  CarFront,
+} from 'lucide-react'
 
 import api from '../services/api'
 import { useTheme } from '../context/ThemeContext'
 
 import ParkingSearchBar from '../components/ParkingSearchBar'
 import ParkingResults from '../components/ParkingResults'
+import ParkingSlotList from '../components/ParkingSlotList'
 
 function FindParking() {
   const { theme, toggleTheme } = useTheme()
 
+  // City search states
   const [city, setCity] = useState('')
   const [locations, setLocations] = useState([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [error, setError] = useState('')
-  const [selectedLocation, setSelectedLocation] = useState(null)
 
+  // Parking slot states
+  const [selectedLocation, setSelectedLocation] = useState(null)
+  const [slots, setSlots] = useState([])
+  const [slotsLoading, setSlotsLoading] = useState(false)
+  const [slotsError, setSlotsError] = useState('')
+  const [selectedSlot, setSelectedSlot] = useState(null)
+
+  // Search parking facilities by city
   const handleSearch = async () => {
     if (!city.trim()) return
 
@@ -26,6 +43,9 @@ function FindParking() {
     setError('')
     setLocations([])
     setSelectedLocation(null)
+    setSlots([])
+    setSelectedSlot(null)
+    setSlotsError('')
     setSearched(true)
 
     try {
@@ -46,8 +66,33 @@ function FindParking() {
     }
   }
 
-  const handleViewSlots = (location) => {
+  // Fetch slots for the selected parking facility
+  const handleViewSlots = async (location) => {
     setSelectedLocation(location)
+    setSlots([])
+    setSelectedSlot(null)
+    setSlotsError('')
+    setSlotsLoading(true)
+
+    try {
+      const response = await api.get(
+        `/parking-slots/location/${location._id}`
+      )
+
+      setSlots(response.data.data || [])
+    } catch (error) {
+      setSlotsError(
+        error.response?.data?.message ||
+        'Unable to retrieve parking slots. Please try again.'
+      )
+    } finally {
+      setSlotsLoading(false)
+    }
+  }
+
+  // Select a parking slot
+  const handleSelectSlot = (slot) => {
+    setSelectedSlot(slot)
   }
 
   return (
@@ -96,7 +141,7 @@ function FindParking() {
           </p>
         </div>
 
-        {/* Search Bar */}
+        {/* City Search */}
         <div className="mb-10">
           <ParkingSearchBar
             city={city}
@@ -106,14 +151,15 @@ function FindParking() {
           />
         </div>
 
-        {/* Error Message */}
+        {/* City Search Error */}
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+          <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+            <AlertCircle size={20} />
             {error}
           </div>
         )}
 
-        {/* Search Results */}
+        {/* Parking Facilities */}
         {searched ? (
           <ParkingResults
             locations={locations}
@@ -134,28 +180,123 @@ function FindParking() {
           </div>
         )}
 
-        {/* Selected Parking Facility */}
+        {/* Selected Facility and Parking Slots */}
         {selectedLocation && (
-          <div className="mt-8 rounded-2xl border border-cyan-300 bg-cyan-50 p-5 dark:border-cyan-500/30 dark:bg-cyan-500/10">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-1 shrink-0 text-cyan-600 dark:text-cyan-400" />
+          <section className="mt-12 border-t border-slate-200 pt-9 dark:border-slate-700">
 
-              <div>
-                <h3 className="font-bold text-slate-900 dark:text-white">
-                  {selectedLocation.name} selected
-                </h3>
+            {/* Facility Details */}
+            <div className="mb-7 rounded-2xl border border-cyan-300 bg-cyan-50 p-5 dark:border-cyan-500/30 dark:bg-cyan-500/10">
 
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                  {selectedLocation.address}, {selectedLocation.city}
-                </p>
+              <div className="flex items-start gap-3">
+                <CheckCircle2
+                  className="mt-1 shrink-0 text-cyan-600 dark:text-cyan-400"
+                  size={22}
+                />
 
-                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                  Next, we'll load this facility's parking slots and
-                  check their availability.
-                </p>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                    Selected Parking Facility
+                  </p>
+
+                  <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
+                    {selectedLocation.name}
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                    {selectedLocation.address}, {selectedLocation.city}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+
+            {/* Slots Loading */}
+            {slotsLoading && (
+              <div className="flex flex-col items-center justify-center py-12">
+                <LoaderCircle
+                  className="mb-3 animate-spin text-cyan-500"
+                  size={36}
+                />
+
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Loading parking slots...
+                </p>
+              </div>
+            )}
+
+            {/* Slots Error */}
+            {slotsError && (
+              <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+                <AlertCircle size={20} />
+                {slotsError}
+              </div>
+            )}
+
+            {/* Slot List */}
+            {!slotsLoading && !slotsError && (
+              <ParkingSlotList
+                slots={slots}
+                selectedSlot={selectedSlot}
+                onSelectSlot={handleSelectSlot}
+              />
+            )}
+
+            {/* Selected Slot Details */}
+            {selectedSlot && (
+              <div className="mt-8 rounded-2xl border border-cyan-300 bg-white p-6 shadow-sm dark:border-cyan-500/30 dark:bg-[#102B40]">
+
+                <div className="flex items-center gap-2 text-cyan-600 dark:text-cyan-400">
+                  <CheckCircle2 size={21} />
+
+                  <h3 className="font-bold">
+                    Parking Slot Selected
+                  </h3>
+                </div>
+
+                <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
+
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Slot Number
+                    </p>
+
+                    <p className="mt-1 font-bold">
+                      {selectedSlot.slotNumber}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Vehicle Type
+                    </p>
+
+                    <p className="mt-1 flex items-center gap-2 font-bold capitalize">
+                      <CarFront size={18} />
+                      {selectedSlot.slotType}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Price Per Hour
+                    </p>
+
+                    <p className="mt-1 flex items-center gap-2 font-bold">
+                      <Clock size={18} />
+                      ₹{selectedSlot.pricePerHour}
+                    </p>
+                  </div>
+
+                </div>
+
+                <p className="mt-5 rounded-xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  Your slot selection is temporary. It has not been booked
+                  or reserved yet.
+                </p>
+
+              </div>
+            )}
+
+          </section>
         )}
 
       </main>
