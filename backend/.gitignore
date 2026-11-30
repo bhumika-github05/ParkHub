@@ -4,4 +4,7 @@ node_modules/
 !.env.example
 
 # Temporary demonstration routes
-backend/routes/testRoutes.js
+routes/testRoutes.js
+
+# Local admin seed script
+seed/createAdmin.js
