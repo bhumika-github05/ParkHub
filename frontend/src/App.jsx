@@ -13,6 +13,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/dashboard" element={<h1>Customer Dashboard Coming Soon</h1>} />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

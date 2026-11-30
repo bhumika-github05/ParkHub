@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ParkingCircle,
   Eye,
@@ -11,17 +11,52 @@ import {
   Moon,
 } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
+import api from '../services/api'
 
 function Login() {
+  const navigate = useNavigate()
+
   const [showPassword, setShowPassword] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const { theme, toggleTheme } = useTheme()
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    alert('Login API will be connected in the next stage.')
+    setError('')
+
+    try {
+      setLoading(true)
+
+      const response = await api.post('/auth/login', {
+        email: email.trim(),
+        password,
+      })
+
+      const token = response.data.token
+
+      if (!token) {
+        setError('Login response did not contain an authentication token.')
+        return
+      }
+
+      // Store the JWT token for this browser session.
+      sessionStorage.setItem('parkhub-token', token)
+
+      // Redirect to the customer dashboard (to be implemented).
+      navigate('/dashboard')
+
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+        'Invalid email or password. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -35,7 +70,6 @@ function Login() {
       {/* Top navigation */}
       <div className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-10">
 
-        {/* Back to Home */}
         <Link
           to="/"
           className="flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400"
@@ -44,7 +78,7 @@ function Login() {
           Back to Home
         </Link>
 
-        {/* Theme Toggle - Same style as Landing Page */}
+        {/* Theme Toggle */}
         <button
           type="button"
           onClick={toggleTheme}
@@ -74,7 +108,6 @@ function Login() {
         {/* Login Card */}
         <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-8 shadow-2xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-[#102b40] dark:shadow-black/30 sm:p-10">
 
-          {/* Heading */}
           <div className="mb-8 text-center">
             <h1 className="text-3xl font-bold tracking-tight">
               Welcome Back!
@@ -155,13 +188,24 @@ function Login() {
               </button>
             </div>
 
-            {/* Sign In Button */}
+            {/* Backend Error */}
+            {error && (
+              <p
+                role="alert"
+                className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-500"
+              >
+                {error}
+              </p>
+            )}
+
+            {/* Sign In */}
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-400 hover:shadow-lg hover:shadow-cyan-500/20"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-400 hover:shadow-lg hover:shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Sign In
-              <ArrowRight size={19} />
+              {loading ? 'Signing In...' : 'Sign In'}
+              {!loading && <ArrowRight size={19} />}
             </button>
 
           </form>
