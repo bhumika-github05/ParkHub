@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ParkingCircle,
   Eye,
@@ -15,8 +15,11 @@ import {
   Lock,
 } from 'lucide-react'
 import { useTheme } from '../context/ThemeContext'
+import api from '../services/api'
 
 function Register() {
+  const navigate = useNavigate()
+
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
@@ -25,11 +28,13 @@ function Register() {
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const { theme, toggleTheme } = useTheme()
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
@@ -43,7 +48,34 @@ function Register() {
       return
     }
 
-    alert('Registration API will be connected in the next stage.')
+    if (!/^[0-9]{10}$/.test(phone)) {
+      setError('Please enter a valid 10-digit phone number.')
+      return
+    }
+
+    try {
+      setLoading(true)
+
+      const response = await api.post('/auth/register', {
+        name: name.trim(),
+        email: email.trim(),
+        phone,
+        password,
+      })
+
+      alert(response.data.message || 'Registration successful!')
+
+      // Move the user to the Login page after registration.
+      navigate('/login')
+
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+        'Registration failed. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -57,6 +89,7 @@ function Register() {
       {/* Top navigation */}
       <div className="absolute left-0 right-0 top-0 z-10 flex items-center justify-between px-5 py-5 sm:px-10">
 
+        {/* Back to Home */}
         <Link
           to="/"
           className="flex items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-cyan-600 dark:text-slate-300 dark:hover:text-cyan-400"
@@ -111,7 +144,10 @@ function Register() {
 
             {/* Full Name */}
             <div>
-              <label htmlFor="name" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="name"
+                className="mb-2 block text-sm font-semibold"
+              >
                 Full Name
               </label>
 
@@ -136,7 +172,10 @@ function Register() {
 
             {/* Email */}
             <div>
-              <label htmlFor="email" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="email"
+                className="mb-2 block text-sm font-semibold"
+              >
                 Email Address
               </label>
 
@@ -161,7 +200,10 @@ function Register() {
 
             {/* Phone */}
             <div>
-              <label htmlFor="phone" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="phone"
+                className="mb-2 block text-sm font-semibold"
+              >
                 Phone Number
               </label>
 
@@ -188,7 +230,10 @@ function Register() {
 
             {/* Password */}
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="password"
+                className="mb-2 block text-sm font-semibold"
+              >
                 Password
               </label>
 
@@ -216,14 +261,21 @@ function Register() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-cyan-500"
                 >
-                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
                 </button>
               </div>
             </div>
 
             {/* Confirm Password */}
             <div>
-              <label htmlFor="confirmPassword" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="confirmPassword"
+                className="mb-2 block text-sm font-semibold"
+              >
                 Confirm Password
               </label>
 
@@ -250,14 +302,21 @@ function Register() {
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-cyan-500"
                 >
-                  {showConfirmPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  {showConfirmPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
                 </button>
               </div>
             </div>
 
             {/* Validation Error */}
             {error && (
-              <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-500">
+              <p
+                role="alert"
+                className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-medium text-red-500"
+              >
                 {error}
               </p>
             )}
@@ -265,10 +324,11 @@ function Register() {
             {/* Create Account Button */}
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-400 hover:shadow-lg hover:shadow-cyan-500/20"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 py-3.5 font-bold text-slate-950 transition hover:bg-cyan-400 hover:shadow-lg hover:shadow-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Account
-              <ArrowRight size={19} />
+              {loading ? 'Creating Account...' : 'Create Account'}
+              {!loading && <ArrowRight size={19} />}
             </button>
 
           </form>
