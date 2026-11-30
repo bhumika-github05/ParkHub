@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
+import FindParking from './pages/FindParking'
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/find-parking" element={<FindParking />} />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>
