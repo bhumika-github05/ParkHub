@@ -3,7 +3,12 @@ import { CarFront, Bike, Check } from 'lucide-react'
 
 function ParkingSlotCard({ slot, onSelect, isSelected }) {
   const VehicleIcon = slot.slotType === 'bike' ? Bike : CarFront
-  const isOccupied = slot.isAvailable === false
+
+  // Temporary demo data. Replace with real booking availability later.
+  const demoOccupiedSlots = ['P3', 'P5']
+  const isOccupied =
+    slot.isAvailable === false ||
+    demoOccupiedSlots.includes(slot.slotNumber)
 
   return (
     <button
@@ -19,7 +24,11 @@ function ParkingSlotCard({ slot, onSelect, isSelected }) {
       }`}
     >
       <div className="mb-2">
-        {isSelected ? <Check size={25} /> : <VehicleIcon size={25} />}
+        {isSelected ? (
+          <Check size={25} />
+        ) : (
+          <VehicleIcon size={25} />
+        )}
       </div>
 
       <span className="text-lg font-bold">
