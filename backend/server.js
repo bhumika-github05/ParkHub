@@ -9,6 +9,7 @@ import authRoutes from './routes/authRoutes.js'
 // import testRoutes from './routes/testRoutes.js'
 import parkingLocationRoutes from './routes/parkingLocationRoutes.js'
 import parkingSlotRoutes from './routes/parkingSlotRoutes.js'
+import bookingRoutes from './routes/bookingRoutes.js'
 
 dotenv.config()
 
@@ -36,6 +37,8 @@ app.use('/api/auth', authRoutes)
 app.use('/api/parking-locations', parkingLocationRoutes)
 
 app.use('/api/parking-slots', parkingSlotRoutes)
+
+app.use('/api/bookings', bookingRoutes)
 
 
 
