@@ -4,21 +4,26 @@ import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import dotenv from 'dotenv'
+
 import connectDB from './config/db.js'
+
 import authRoutes from './routes/authRoutes.js'
-// import testRoutes from './routes/testRoutes.js'
 import parkingLocationRoutes from './routes/parkingLocationRoutes.js'
 import parkingSlotRoutes from './routes/parkingSlotRoutes.js'
 import bookingRoutes from './routes/bookingRoutes.js'
+import paymentRoutes from './routes/paymentRoutes.js'
 
 dotenv.config()
 
 const app = express()
 
-// Security middleware
+// ==========================================
+// SECURITY MIDDLEWARE
+// ==========================================
+
 app.use(helmet())
 
-// Allow requests from our React frontend
+// Allow requests from React frontend
 app.use(
   cors({
     origin: 'http://localhost:5173',
@@ -30,9 +35,11 @@ app.use(
 // Parse incoming JSON data
 app.use(express.json())
 
-// Authentication routes
+// ==========================================
+// API ROUTES
+// ==========================================
+
 app.use('/api/auth', authRoutes)
-// app.use('/api/test', testRoutes)
 
 app.use('/api/parking-locations', parkingLocationRoutes)
 
@@ -40,9 +47,12 @@ app.use('/api/parking-slots', parkingSlotRoutes)
 
 app.use('/api/bookings', bookingRoutes)
 
+app.use('/api/payments', paymentRoutes)
 
+// ==========================================
+// RATE LIMITING
+// ==========================================
 
-// Basic rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -52,7 +62,10 @@ const limiter = rateLimit({
 
 app.use('/api', limiter)
 
-// Welcome route
+// ==========================================
+// WELCOME ROUTE
+// ==========================================
+
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
@@ -61,7 +74,10 @@ app.get('/', (req, res) => {
   })
 })
 
-// Health check route
+// ==========================================
+// HEALTH CHECK
+// ==========================================
+
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -69,7 +85,10 @@ app.get('/api/health', (req, res) => {
   })
 })
 
-// Handle unknown routes
+// ==========================================
+// HANDLE UNKNOWN ROUTES
+// ==========================================
+
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -77,15 +96,23 @@ app.use((req, res) => {
   })
 })
 
-// Start server
+// ==========================================
+// START SERVER
+// ==========================================
+
 const PORT = process.env.PORT || 5000
 
 const startServer = async () => {
-  await connectDB()
+  try {
+    await connectDB()
 
-  app.listen(PORT, () => {
-    console.log(`ParkHub server running on http://localhost:${PORT}`)
-  })
+    app.listen(PORT, () => {
+      console.log(`ParkHub server running on http://localhost:${PORT}`)
+    })
+  } catch (error) {
+    console.error('Failed to start ParkHub server:', error)
+    process.exit(1)
+  }
 }
 
 startServer()
