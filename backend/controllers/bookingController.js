@@ -12,7 +12,6 @@ export const checkAvailability = async (req, res) => {
   try {
     const { locationId, startTime, endTime } = req.query
 
-    // Validate required fields
     if (!locationId || !startTime || !endTime) {
       return res.status(400).json({
         success: false,
@@ -20,7 +19,6 @@ export const checkAvailability = async (req, res) => {
       })
     }
 
-    // Validate location ID
     if (!mongoose.isValidObjectId(locationId)) {
       return res.status(400).json({
         success: false,
@@ -31,7 +29,6 @@ export const checkAvailability = async (req, res) => {
     const requestedStart = new Date(startTime)
     const requestedEnd = new Date(endTime)
 
-    // Validate dates
     if (
       Number.isNaN(requestedStart.getTime()) ||
       Number.isNaN(requestedEnd.getTime())
@@ -56,7 +53,6 @@ export const checkAvailability = async (req, res) => {
       })
     }
 
-    // Find active parking location
     const location = await ParkingLocation.findOne({
       _id: locationId,
       isActive: true,
@@ -69,7 +65,6 @@ export const checkAvailability = async (req, res) => {
       })
     }
 
-    // Get all active slots at this location
     const slots = await ParkingSlot.find({
       location: locationId,
       isActive: true,
@@ -84,10 +79,8 @@ export const checkAvailability = async (req, res) => {
       })
     }
 
-    // Pending bookings older than 15 minutes are treated as expired
     const pendingExpiryTime = new Date(Date.now() - 15 * 60 * 1000)
 
-    // Find bookings that overlap with the requested time
     const existingBookings = await Booking.find({
       slot: { $in: slots.map((slot) => slot._id) },
       startTime: { $lt: requestedEnd },
@@ -101,12 +94,10 @@ export const checkAvailability = async (req, res) => {
       ],
     }).select('slot')
 
-    // Store occupied slot IDs
     const occupiedSlotIds = new Set(
       existingBookings.map((booking) => booking.slot.toString())
     )
 
-    // Prepare availability response
     const availableSlots = slots.map((slot) => ({
       _id: slot._id,
       slotNumber: slot.slotNumber,
@@ -145,7 +136,7 @@ export const checkAvailability = async (req, res) => {
 // ==========================================
 
 export const createBooking = async (req, res) => {
-  const session = await mongoose.startSession()
+  let session
 
   try {
     const {
@@ -157,7 +148,6 @@ export const createBooking = async (req, res) => {
       endTime,
     } = req.body
 
-    // Validate required fields
     if (
       !locationId ||
       !slotId ||
@@ -172,7 +162,6 @@ export const createBooking = async (req, res) => {
       })
     }
 
-    // Validate MongoDB IDs
     if (
       !mongoose.isValidObjectId(locationId) ||
       !mongoose.isValidObjectId(slotId)
@@ -183,7 +172,6 @@ export const createBooking = async (req, res) => {
       })
     }
 
-    // Validate vehicle type
     if (!['car', 'bike', 'suv'].includes(vehicleType)) {
       return res.status(400).json({
         success: false,
@@ -194,7 +182,6 @@ export const createBooking = async (req, res) => {
     const requestedStart = new Date(startTime)
     const requestedEnd = new Date(endTime)
 
-    // Validate booking dates
     if (
       Number.isNaN(requestedStart.getTime()) ||
       Number.isNaN(requestedEnd.getTime()) ||
@@ -207,21 +194,20 @@ export const createBooking = async (req, res) => {
       })
     }
 
-    const cleanVehicleNumber = vehicleNumber.trim().toUpperCase()
-
-    if (!cleanVehicleNumber) {
+    if (typeof vehicleNumber !== 'string' || !vehicleNumber.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Vehicle number is required.',
       })
     }
 
+    const cleanVehicleNumber = vehicleNumber.trim().toUpperCase()
+
+    session = await mongoose.startSession()
+
     let createdBooking
 
-    // Run booking operation inside a transaction
     await session.withTransaction(async () => {
-
-      // Check parking location
       const location = await ParkingLocation.findOne({
         _id: locationId,
         isActive: true,
@@ -231,9 +217,7 @@ export const createBooking = async (req, res) => {
         throw new Error('PARKING_LOCATION_NOT_FOUND')
       }
 
-      // Lock the selected slot by updating its version
-      // Concurrent booking transactions for this slot
-      // will conflict and retry.
+      // Update the slot document to coordinate concurrent booking attempts.
       const slot = await ParkingSlot.findOneAndUpdate(
         {
           _id: slotId,
@@ -254,7 +238,6 @@ export const createBooking = async (req, res) => {
         throw new Error('PARKING_SLOT_NOT_FOUND_OR_TYPE_MISMATCH')
       }
 
-      // Check overlapping bookings
       const pendingExpiryTime = new Date(
         Date.now() - 15 * 60 * 1000
       )
@@ -276,14 +259,12 @@ export const createBooking = async (req, res) => {
         throw new Error('SLOT_ALREADY_BOOKED')
       }
 
-      // Calculate parking duration and fee
       const durationInHours =
         (requestedEnd - requestedStart) / (1000 * 60 * 60)
 
       const totalAmount =
         Math.ceil(durationInHours) * slot.pricePerHour
 
-      // Create booking
       const booking = await Booking.create(
         [
           {
@@ -310,7 +291,6 @@ export const createBooking = async (req, res) => {
       message: 'Booking created successfully. Complete payment to confirm it.',
       data: createdBooking,
     })
-
   } catch (error) {
     console.error('Create booking error:', error)
 
@@ -339,8 +319,142 @@ export const createBooking = async (req, res) => {
       success: false,
       message: 'Failed to create booking.',
     })
-
   } finally {
-    await session.endSession()
+    if (session) {
+      await session.endSession()
+    }
+  }
+}
+
+
+// ==========================================
+// 3. GET LOGGED-IN CUSTOMER'S BOOKINGS
+// ==========================================
+
+export const getMyBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find({
+      customer: req.user._id,
+    })
+      .populate('location', 'name address city state')
+      .populate('slot', 'slotNumber slotType pricePerHour')
+      .sort({ createdAt: -1 })
+
+    return res.status(200).json({
+      success: true,
+      count: bookings.length,
+      data: bookings,
+    })
+  } catch (error) {
+    console.error('Get my bookings error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch your bookings.',
+    })
+  }
+}
+
+
+// ==========================================
+// 4. GET SINGLE BOOKING DETAILS
+// ==========================================
+
+export const getBookingById = async (req, res) => {
+  try {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid booking ID.',
+      })
+    }
+
+    const booking = await Booking.findOne({
+      _id: id,
+      customer: req.user._id,
+    })
+      .populate('location', 'name address city state')
+      .populate('slot', 'slotNumber slotType pricePerHour')
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: 'Booking not found.',
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: booking,
+    })
+  } catch (error) {
+    console.error('Get booking details error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch booking details.',
+    })
+  }
+}
+
+
+// ==========================================
+// 5. CANCEL CUSTOMER BOOKING
+// ==========================================
+
+export const cancelBooking = async (req, res) => {
+  try {
+    const { id } = req.params
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid booking ID.',
+      })
+    }
+
+    const booking = await Booking.findOne({
+      _id: id,
+      customer: req.user._id,
+    })
+
+    if (!booking) {
+      return res.status(404).json({
+        success: false,
+        message: 'Booking not found.',
+      })
+    }
+
+    if (booking.bookingStatus !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only pending bookings can currently be cancelled.',
+      })
+    }
+
+    if (booking.paymentStatus === 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'A paid booking requires the refund process.',
+      })
+    }
+
+    booking.bookingStatus = 'cancelled'
+    await booking.save()
+
+    return res.status(200).json({
+      success: true,
+      message: 'Booking cancelled successfully.',
+      data: booking,
+    })
+  } catch (error) {
+    console.error('Cancel booking error:', error)
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to cancel booking.',
+    })
   }
 }
