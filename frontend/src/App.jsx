@@ -13,6 +13,7 @@ import Booking from './pages/customer/Booking'
 import Payment from './pages/customer/Payment'
 import MyBookings from './pages/customer/MyBookings'
 import BookingHistory from './pages/customer/BookingHistory'
+import Profile from './pages/customer/Profile'
 
 import CustomerLayout from './layouts/CustomerLayout'
 
@@ -37,6 +38,7 @@ function App() {
             <Route path="/payment" element={<Payment />} />
             <Route path="/my-bookings" element={<MyBookings />} />
             <Route path="/booking-history" element={<BookingHistory />} />
+            <Route path="/profile" element={<Profile />} />
           </Route>
         </Routes>
       </BrowserRouter>

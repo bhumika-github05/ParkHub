@@ -39,10 +39,9 @@ export const registerUser = async (req, res) => {
       })
     }
 
-    // Public registration always creates a customer account
     const user = await User.create({
-      name,
-      email,
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
       password,
       phone,
     })
@@ -117,6 +116,115 @@ export const loginUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Login failed.',
+    })
+  }
+}
+
+// Get logged-in user's profile
+export const getProfile = async (req, res) => {
+  try {
+    return res.status(200).json({
+      success: true,
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        phone: req.user.phone,
+        role: req.user.role,
+      },
+    })
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to fetch profile.',
+    })
+  }
+}
+
+// Update logged-in user's profile
+export const updateProfile = async (req, res) => {
+  try {
+    const { name, phone } = req.body
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name is required.',
+      })
+    }
+
+    req.user.name = name.trim()
+    req.user.phone = phone?.trim() || ''
+
+    await req.user.save()
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      user: {
+        id: req.user._id,
+        name: req.user.name,
+        email: req.user.email,
+        phone: req.user.phone,
+        role: req.user.role,
+      },
+    })
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update profile.',
+    })
+  }
+}
+
+// Change logged-in user's password
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current and new passwords are required.',
+      })
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 8 characters.',
+      })
+    }
+
+    const user = await User.findById(req.user._id).select('+password')
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found.',
+      })
+    }
+
+    const isMatch = await user.comparePassword(currentPassword)
+
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password is incorrect.',
+      })
+    }
+
+    user.password = newPassword
+    await user.save()
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password changed successfully.',
+    })
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to change password.',
     })
   }
 }

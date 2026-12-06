@@ -1,16 +1,25 @@
 
 import express from 'express'
+
 import {
   registerUser,
   loginUser,
+  getProfile,
+  updateProfile,
+  changePassword,
 } from '../controllers/authController.js'
+
+import { protect } from '../middleware/authMiddleware.js'
 
 const router = express.Router()
 
-// Register a new customer
+// Public authentication routes
 router.post('/register', registerUser)
-
-// Login an existing user
 router.post('/login', loginUser)
+
+// Protected customer profile routes
+router.get('/profile', protect, getProfile)
+router.put('/profile', protect, updateProfile)
+router.put('/change-password', protect, changePassword)
 
 export default router
