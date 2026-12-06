@@ -8,6 +8,8 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import FindParking from './pages/FindParking'
 import ParkingDetails from './pages/customer/ParkingDetails'
+import Booking from './pages/customer/Booking'
+import Payment from './pages/customer/Payment'
 
 import CustomerLayout from './layouts/CustomerLayout'
 
@@ -34,6 +36,16 @@ function App() {
             <Route
               path="/parking-details/:id"
               element={<ParkingDetails />}
+            />
+
+            <Route
+              path="/booking"
+              element={<Booking />}
+            />
+
+            <Route
+              path="/payment"
+              element={<Payment />}
             />
 
           </Route>

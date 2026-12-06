@@ -1,85 +1,74 @@
 
 import { useState } from 'react'
-import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   CalendarDays,
   CarFront,
   Clock,
   MapPin,
-  AlertCircle,
   LoaderCircle,
-  TicketCheck,
+  AlertCircle,
+  CheckCircle2,
 } from 'lucide-react'
 
-import { useTheme } from '../../context/ThemeContext'
 import {
   checkAvailability,
   createBooking,
 } from '../../services/bookingService'
 
-// Convert a date into the format required by datetime-local
-const getLocalDateTime = (date) => {
-  const offset = date.getTimezoneOffset() * 60000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
-}
-
 function Booking() {
   const navigate = useNavigate()
   const routeLocation = useLocation()
-  const { theme, toggleTheme } = useTheme()
 
-  // Receive the selected parking facility and slot
-  const { location, slot } = routeLocation.state || {}
+  const location = routeLocation.state?.location
+  const slot = routeLocation.state?.slot
 
-  const [vehicleType, setVehicleType] = useState(
-    slot?.slotType || 'car'
-  )
+  const [vehicleType, setVehicleType] = useState(slot?.slotType || 'car')
   const [vehicleNumber, setVehicleNumber] = useState('')
-
-  const [startTime, setStartTime] = useState(() => {
-    const date = new Date()
-    date.setHours(date.getHours() + 1, 0, 0, 0)
-    return getLocalDateTime(date)
-  })
-
-  const [endTime, setEndTime] = useState(() => {
-    const date = new Date()
-    date.setHours(date.getHours() + 2, 0, 0, 0)
-    return getLocalDateTime(date)
-  })
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
 
-  // Calculate estimated parking amount
-  const calculateAmount = () => {
-    if (!startTime || !endTime || !slot) return 0
+  if (!location || !slot) {
+    return (
+      <div className="px-5 py-16 text-center">
+        <AlertCircle className="mx-auto mb-4 text-red-500" size={40} />
 
-    const start = new Date(startTime)
-    const end = new Date(endTime)
+        <h2 className="text-xl font-bold">
+          No parking slot selected
+        </h2>
 
-    const hours = Math.ceil(
-      (end.getTime() - start.getTime()) / (1000 * 60 * 60)
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          Please select a parking facility and slot before booking.
+        </p>
+
+        <button
+          onClick={() => navigate('/find-parking')}
+          className="mt-6 rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-white hover:bg-cyan-600"
+        >
+          Find Parking
+        </button>
+      </div>
     )
-
-    return Math.max(0, hours) * slot.pricePerHour
   }
 
-  const totalAmount = calculateAmount()
-
-  // Create booking after checking slot availability
   const handleBooking = async (event) => {
     event.preventDefault()
-    setError('')
 
-    if (!location || !slot) {
-      setError('Parking details are missing. Please select a parking slot again.')
-      return
-    }
+    setError('')
+    setSuccess('')
 
     if (!vehicleNumber.trim()) {
       setError('Please enter your vehicle registration number.')
+      return
+    }
+
+    if (!startTime || !endTime) {
+      setError('Please select both parking start and end times.')
       return
     }
 
@@ -87,7 +76,7 @@ function Booking() {
     const end = new Date(endTime)
 
     if (start <= new Date()) {
-      setError('Booking start time must be in the future.')
+      setError('Parking start time must be in the future.')
       return
     }
 
@@ -97,36 +86,43 @@ function Booking() {
     }
 
     if (vehicleType !== slot.slotType) {
-      setError(`This slot is reserved for ${slot.slotType.toUpperCase()} vehicles.`)
+      setError(`This slot is registered for ${slot.slotType} vehicles.`)
       return
     }
 
     setLoading(true)
 
     try {
-      // Step 1: Check whether the selected slot is available
+      // Step 1: Check parking slot availability
       const availabilityResponse = await checkAvailability({
         locationId: location._id,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
       })
 
-      const availableSlots =
-        availabilityResponse.availableSlots ||
-        availabilityResponse.data?.availableSlots ||
-        []
+      const availableSlots = Array.isArray(availabilityResponse.data)
+        ? availabilityResponse.data
+        : Array.isArray(availabilityResponse.data?.data)
+          ? availabilityResponse.data.data
+          : Array.isArray(availabilityResponse.availableSlots)
+            ? availabilityResponse.availableSlots
+            : []
 
-      const selectedSlot = availableSlots.find(
+      const selectedSlotAvailability = availableSlots.find(
         (availableSlot) => availableSlot._id === slot._id
       )
 
-      if (!selectedSlot || selectedSlot.isAvailable !== true) {
-        throw new Error(
+      if (
+        !selectedSlotAvailability ||
+        selectedSlotAvailability.isAvailable !== true
+      ) {
+        setError(
           'Sorry, this parking slot is not available for the selected time.'
         )
+        return
       }
 
-      // Step 2: Create the booking
+      // Step 2: Create booking
       const bookingResponse = await createBooking({
         locationId: location._id,
         slotId: slot._id,
@@ -136,17 +132,22 @@ function Booking() {
         endTime: end.toISOString(),
       })
 
-      const booking =
-        bookingResponse.booking ||
-        bookingResponse.data?.booking ||
+      const bookingData =
+        bookingResponse.data?.data ||
         bookingResponse.data ||
         bookingResponse
 
+      const booking = bookingData.booking || bookingData
+
       if (!booking._id) {
-        throw new Error('Booking was created, but its details could not be retrieved.')
+        throw new Error(
+          'Booking was created, but its details could not be retrieved.'
+        )
       }
 
-      // Step 3: Move to the payment page
+      setSuccess('Your parking booking has been created successfully.')
+
+      // Step 3: Navigate to payment
       navigate('/payment', {
         state: {
           booking,
@@ -154,10 +155,10 @@ function Booking() {
           slot,
         },
       })
-    } catch (bookingError) {
+    } catch (err) {
       setError(
-        bookingError.response?.data?.message ||
-        bookingError.message ||
+        err.response?.data?.message ||
+        err.message ||
         'Unable to create your booking. Please try again.'
       )
     } finally {
@@ -165,89 +166,64 @@ function Booking() {
     }
   }
 
-  // Handle missing selected parking details
-  if (!location || !slot) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-5 dark:bg-[#061827]">
-        <div className="max-w-md rounded-2xl bg-white p-8 text-center shadow-lg dark:bg-[#0B2235]">
-          <AlertCircle className="mx-auto mb-4 text-red-500" size={40} />
+  return (
+    <div className="w-full px-5 py-8 text-slate-900 dark:text-white sm:px-8 lg:px-10">
 
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-            Parking selection not found
+      {/* Removed mx-auto and max-w-5xl to align with the shared page layout */}
+
+      <button
+        type="button"
+        onClick={() =>
+          navigate(`/parking-details/${location._id}`, {
+            state: { location },
+          })
+        }
+        className="mb-7 flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-cyan-500 dark:text-slate-400"
+      >
+        <ArrowLeft size={18} />
+        Back to Parking Details
+      </button>
+
+      <div className="mb-8">
+        <p className="mb-3 text-sm font-semibold text-cyan-500">
+          PARKHUB RESERVATION
+        </p>
+
+        <h1 className="text-3xl font-extrabold sm:text-4xl">
+          Complete Your Booking
+        </h1>
+
+        <p className="mt-3 text-slate-500 dark:text-slate-400">
+          Enter your vehicle details and choose your parking duration.
+        </p>
+      </div>
+
+      {error && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <AlertCircle size={19} className="shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-300">
+          <CheckCircle2 size={19} />
+          {success}
+        </div>
+      )}
+
+      <div className="grid w-full grid-cols-1 gap-7 lg:grid-cols-5">
+
+        {/* Booking Form */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#102B40] lg:col-span-3">
+
+          <h2 className="mb-6 text-xl font-bold">
+            Booking Information
           </h2>
 
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Please select a parking facility and slot before proceeding.
-          </p>
-
-          <button
-            onClick={() => navigate('/find-parking')}
-            className="mt-6 rounded-xl bg-cyan-500 px-6 py-3 font-semibold text-white hover:bg-cyan-600"
-          >
-            Find Parking
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#061827] dark:text-white">
-
-      {/* Header */}
-      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0B2235]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-
-          <button
-            onClick={() => navigate(-1)}
-            className="flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-cyan-500 dark:text-slate-300"
-          >
-            <ArrowLeft size={18} />
-            Back
-          </button>
-
-          <button
-            onClick={toggleTheme}
-            className="rounded-full border border-slate-200 p-2 text-cyan-500 dark:border-slate-700"
-            aria-label="Toggle theme"
-          >
-            {theme === 'dark' ? '☀️' : '🌙'}
-          </button>
-
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-5 py-10">
-
-        {/* Heading */}
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-bold text-cyan-600 dark:text-cyan-400">
-            PARKHUB BOOKING
-          </p>
-
-          <h1 className="text-3xl font-extrabold">
-            Complete Your Booking
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Enter your vehicle information and choose your parking duration.
-          </p>
-        </div>
-
-        <div className="grid gap-8 lg:grid-cols-3">
-
-          {/* Booking Form */}
-          <form
-            onSubmit={handleBooking}
-            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0B2235] lg:col-span-2"
-          >
+          <form onSubmit={handleBooking} className="space-y-5">
 
             <div>
-              <h2 className="mb-5 flex items-center gap-2 text-lg font-bold">
-                <CarFront className="text-cyan-500" size={21} />
-                Vehicle Information
-              </h2>
-
               <label className="mb-2 block text-sm font-semibold">
                 Vehicle Type
               </label>
@@ -255,172 +231,152 @@ function Booking() {
               <select
                 value={vehicleType}
                 onChange={(event) => setVehicleType(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-[#061827]"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-4 py-3 text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:text-white"
               >
-                <option value="car">Car</option>
-                <option value="bike">Bike</option>
-                <option value="suv">SUV</option>
+                <option value="car" className="bg-white text-slate-900 dark:bg-[#102B40] dark:text-white">
+                  Car
+                </option>
+
+                <option value="bike" className="bg-white text-slate-900 dark:bg-[#102B40] dark:text-white">
+                  Bike
+                </option>
+
+                <option value="suv" className="bg-white text-slate-900 dark:bg-[#102B40] dark:text-white">
+                  SUV
+                </option>
               </select>
 
-              <label className="mb-2 mt-5 block text-sm font-semibold">
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                This slot supports {slot.slotType} vehicles.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-semibold">
                 Vehicle Registration Number
               </label>
 
               <input
                 type="text"
                 value={vehicleNumber}
-                onChange={(event) => setVehicleNumber(event.target.value.toUpperCase())}
-                placeholder="e.g. PB10AB1234"
+                onChange={(event) => setVehicleNumber(event.target.value)}
+                placeholder="e.g. HP 37 A 1234"
                 required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 uppercase outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-[#061827]"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-4 py-3 uppercase outline-none focus:border-cyan-500 dark:border-slate-700"
               />
             </div>
 
-            <div className="border-t border-slate-200 pt-6 dark:border-slate-700">
-              <h2 className="mb-5 flex items-center gap-2 text-lg font-bold">
-                <CalendarDays className="text-cyan-500" size={21} />
-                Parking Duration
-              </h2>
-
-              <label className="mb-2 block text-sm font-semibold">
-                Start Date and Time
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <CalendarDays size={17} className="text-cyan-500" />
+                Parking Start Time
               </label>
 
               <input
                 type="datetime-local"
                 value={startTime}
-                min={getLocalDateTime(new Date())}
                 onChange={(event) => setStartTime(event.target.value)}
+                min={new Date(
+                  Date.now() - new Date().getTimezoneOffset() * 60000
+                ).toISOString().slice(0, 16)}
                 required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-[#061827]"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-4 py-3 text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:text-white"
               />
+            </div>
 
-              <label className="mb-2 mt-5 block text-sm font-semibold">
-                End Date and Time
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Clock size={17} className="text-cyan-500" />
+                Parking End Time
               </label>
 
               <input
                 type="datetime-local"
                 value={endTime}
-                min={startTime}
                 onChange={(event) => setEndTime(event.target.value)}
+                min={startTime || undefined}
                 required
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-[#061827]"
+                className="w-full rounded-xl border border-slate-300 bg-transparent px-4 py-3 text-slate-900 outline-none focus:border-cyan-500 dark:border-slate-700 dark:text-white"
               />
             </div>
 
-            {/* Error Message */}
-            {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                <AlertCircle size={19} className="mt-0.5 shrink-0" />
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
             <button
               type="submit"
-              disabled={loading || totalAmount <= 0}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-6 py-4 font-bold text-white transition hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-6 py-3.5 font-bold text-white transition hover:bg-cyan-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
-                  <LoaderCircle size={20} className="animate-spin" />
-                  Checking Availability...
+                  <LoaderCircle size={19} className="animate-spin" />
+                  Checking and creating booking...
                 </>
               ) : (
-                <>
-                  <TicketCheck size={20} />
-                  Confirm Booking and Continue
-                </>
+                'Check Availability & Book'
               )}
             </button>
 
           </form>
+        </section>
 
-          {/* Booking Summary */}
-          <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0B2235]">
+        {/* Booking Summary */}
+        <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#102B40] lg:col-span-2">
 
-            <h2 className="mb-5 text-lg font-bold">
-              Booking Summary
-            </h2>
+          <h2 className="mb-6 text-xl font-bold">
+            Booking Summary
+          </h2>
 
-            <div className="mb-5 rounded-xl bg-slate-50 p-4 dark:bg-[#061827]">
-              <div className="mb-3 flex items-center gap-2 text-cyan-500">
-                <MapPin size={19} />
-                <span className="text-sm font-semibold">Parking Facility</span>
-              </div>
+          <div className="mb-5 flex items-start gap-3">
+            <MapPin className="mt-1 shrink-0 text-cyan-500" size={20} />
 
-              <h3 className="font-bold">{location.name}</h3>
-
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {location.address}
+            <div>
+              <p className="font-semibold">
+                {location.name}
               </p>
 
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {location.city}, {location.state}
+                {location.address}, {location.city}
               </p>
             </div>
+          </div>
 
-            <div className="space-y-4 text-sm">
+          <div className="mb-5 flex items-center gap-3">
+            <CarFront className="text-cyan-500" size={20} />
 
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Selected Slot
-                </span>
-                <span className="font-bold">
-                  {slot.slotNumber}
-                </span>
-              </div>
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Selected Slot
+              </p>
 
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Vehicle Type
-                </span>
-                <span className="font-semibold capitalize">
-                  {vehicleType}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Price per Hour
-                </span>
-                <span className="font-semibold">
-                  ₹{slot.pricePerHour}
-                </span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                  <Clock size={16} />
-                  Duration
-                </span>
-                <span className="font-semibold">
-                  {startTime && endTime && new Date(endTime) > new Date(startTime)
-                    ? `${Math.ceil((new Date(endTime) - new Date(startTime)) / 3600000)} hours`
-                    : '—'}
-                </span>
-              </div>
-
-              <div className="border-t border-slate-200 pt-4 dark:border-slate-700">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold">Estimated Total</span>
-                  <span className="text-2xl font-extrabold text-cyan-500">
-                    ₹{totalAmount}
-                  </span>
-                </div>
-
-                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Amount is calculated by rounding the parking duration up to the next full hour.
-                </p>
-              </div>
-
+              <p className="font-semibold">
+                {slot.slotNumber}
+              </p>
             </div>
-          </aside>
+          </div>
 
-        </div>
-      </main>
+          <div className="mb-5 flex items-center gap-3">
+            <Clock className="text-cyan-500" size={20} />
+
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Price Per Hour
+              </p>
+
+              <p className="font-semibold">
+                ₹{slot.pricePerHour}
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200 pt-5 dark:border-slate-700">
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+              The final booking amount will be calculated by the server
+              according to your selected parking duration.
+            </p>
+          </div>
+
+        </aside>
+
+      </div>
     </div>
   )
 }

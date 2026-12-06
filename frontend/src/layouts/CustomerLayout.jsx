@@ -86,12 +86,14 @@ function CustomerLayout() {
 
         <div className="flex items-center gap-2">
           <ParkingCircle size={29} className="text-cyan-500" />
+
           <span className="text-xl font-extrabold">
             Park <span className="text-cyan-500">Hub</span>
           </span>
         </div>
 
         <button
+          type="button"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
           aria-label="Toggle navigation menu"
@@ -106,16 +108,16 @@ function CustomerLayout() {
         {/* Shared Sidebar */}
         <aside
           className={`
-            fixed inset-y-0 left-0 z-50 flex w-[280px] flex-col
-            border-r border-slate-200 bg-white transition-transform
+            fixed inset-y-0 left-0 z-50 flex w-[280px] shrink-0 flex-col
+            border-r border-slate-200 bg-white transition-transform duration-300
             dark:border-slate-800 dark:bg-[#091D31]
-            lg:translate-x-0
+            lg:static lg:translate-x-0
             ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
           `}
         >
 
           {/* Logo */}
-          <div className="flex h-24 items-center gap-3 px-6">
+          <div className="flex h-24 shrink-0 items-center gap-3 px-6">
             <ParkingCircle size={34} className="text-cyan-500" />
 
             <h1 className="text-2xl font-extrabold tracking-tight">
@@ -160,9 +162,10 @@ function CustomerLayout() {
           </div>
 
           {/* Bottom Actions */}
-          <div className="px-5 pb-7">
+          <div className="shrink-0 px-5 pb-7">
 
             <button
+              type="button"
               onClick={handleLogout}
               className="flex w-full items-center gap-4 rounded-xl px-4 py-3.5 text-sm font-semibold text-red-500 transition hover:bg-red-50 dark:hover:bg-red-500/10"
             >
@@ -185,7 +188,7 @@ function CustomerLayout() {
         )}
 
         {/* Main Content */}
-        <main className="min-w-0 flex-1 lg:ml-[280px]">
+        <main className="min-w-0 flex-1">
 
           <div className="min-h-screen">
 
