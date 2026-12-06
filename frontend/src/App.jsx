@@ -7,9 +7,11 @@ import Register from './pages/Register'
 
 import Dashboard from './pages/Dashboard'
 import FindParking from './pages/FindParking'
+
 import ParkingDetails from './pages/customer/ParkingDetails'
 import Booking from './pages/customer/Booking'
 import Payment from './pages/customer/Payment'
+import MyBookings from './pages/customer/MyBookings'
 
 import CustomerLayout from './layouts/CustomerLayout'
 
@@ -47,6 +49,13 @@ function App() {
               path="/payment"
               element={<Payment />}
             />
+
+            <Route
+              path="/my-bookings"
+              element={<MyBookings />}
+            />
+
+            {/* Booking History will be connected separately later */}
 
           </Route>
 

@@ -41,7 +41,7 @@ function Payment() {
   }
 
   const handlePaymentSuccess = () => {
-    navigate('/dashboard')
+    navigate('/my-bookings')
   }
 
   return (
