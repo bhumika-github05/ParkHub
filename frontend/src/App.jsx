@@ -12,6 +12,7 @@ import ParkingDetails from './pages/customer/ParkingDetails'
 import Booking from './pages/customer/Booking'
 import Payment from './pages/customer/Payment'
 import MyBookings from './pages/customer/MyBookings'
+import BookingHistory from './pages/customer/BookingHistory'
 
 import CustomerLayout from './layouts/CustomerLayout'
 
@@ -22,7 +23,6 @@ function App() {
     <ThemeProvider>
       <BrowserRouter>
         <Routes>
-
           {/* Public Pages */}
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -30,35 +30,14 @@ function App() {
 
           {/* Customer Portal */}
           <Route element={<CustomerLayout />}>
-
             <Route path="/dashboard" element={<Dashboard />} />
-
             <Route path="/find-parking" element={<FindParking />} />
-
-            <Route
-              path="/parking-details/:id"
-              element={<ParkingDetails />}
-            />
-
-            <Route
-              path="/booking"
-              element={<Booking />}
-            />
-
-            <Route
-              path="/payment"
-              element={<Payment />}
-            />
-
-            <Route
-              path="/my-bookings"
-              element={<MyBookings />}
-            />
-
-            {/* Booking History will be connected separately later */}
-
+            <Route path="/parking-details/:id" element={<ParkingDetails />} />
+            <Route path="/booking" element={<Booking />} />
+            <Route path="/payment" element={<Payment />} />
+            <Route path="/my-bookings" element={<MyBookings />} />
+            <Route path="/booking-history" element={<BookingHistory />} />
           </Route>
-
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

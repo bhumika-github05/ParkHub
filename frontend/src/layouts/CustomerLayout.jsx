@@ -52,6 +52,7 @@ function CustomerLayout() {
     return pageTitles[path] || 'Customer Portal'
   }
 
+
   const isNavigationActive = (path) => {
     if (path === '/find-parking') {
       return (
@@ -63,15 +64,9 @@ function CustomerLayout() {
       )
     }
 
-    if (path === '/my-bookings') {
-      return (
-        location.pathname === '/my-bookings' ||
-        location.pathname === '/booking-history'
-      )
-    }
-
     return location.pathname === path
   }
+
 
   const handleLogout = () => {
     sessionStorage.removeItem('parkhub-token')
