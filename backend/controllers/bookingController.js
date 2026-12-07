@@ -1,8 +1,29 @@
 
 import mongoose from 'mongoose'
+import Razorpay from 'razorpay'
+
 import Booking from '../models/Booking.js'
 import ParkingSlot from '../models/ParkingSlot.js'
 import ParkingLocation from '../models/ParkingLocation.js'
+import Payment from '../models/Payment.js'
+
+// ==========================================
+// RAZORPAY CLIENT
+// ==========================================
+
+const getRazorpayInstance = () => {
+  if (
+    !process.env.RAZORPAY_KEY_ID ||
+    !process.env.RAZORPAY_KEY_SECRET
+  ) {
+    throw new Error('RAZORPAY_CREDENTIALS_MISSING')
+  }
+
+  return new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  })
+}
 
 // ==========================================
 // 1. CHECK PARKING SLOT AVAILABILITY
@@ -79,7 +100,9 @@ export const checkAvailability = async (req, res) => {
       })
     }
 
-    const pendingExpiryTime = new Date(Date.now() - 15 * 60 * 1000)
+    const pendingExpiryTime = new Date(
+      Date.now() - 15 * 60 * 1000
+    )
 
     const existingBookings = await Booking.find({
       slot: { $in: slots.map((slot) => slot._id) },
@@ -129,7 +152,6 @@ export const checkAvailability = async (req, res) => {
     })
   }
 }
-
 
 // ==========================================
 // 2. CREATE PARKING BOOKING
@@ -194,7 +216,10 @@ export const createBooking = async (req, res) => {
       })
     }
 
-    if (typeof vehicleNumber !== 'string' || !vehicleNumber.trim()) {
+    if (
+      typeof vehicleNumber !== 'string' ||
+      !vehicleNumber.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Vehicle number is required.',
@@ -217,7 +242,6 @@ export const createBooking = async (req, res) => {
         throw new Error('PARKING_LOCATION_NOT_FOUND')
       }
 
-      // Update the slot document to coordinate concurrent booking attempts.
       const slot = await ParkingSlot.findOneAndUpdate(
         {
           _id: slotId,
@@ -326,7 +350,6 @@ export const createBooking = async (req, res) => {
   }
 }
 
-
 // ==========================================
 // 3. GET LOGGED-IN CUSTOMER'S BOOKINGS
 // ==========================================
@@ -354,7 +377,6 @@ export const getMyBookings = async (req, res) => {
     })
   }
 }
-
 
 // ==========================================
 // 4. GET SINGLE BOOKING DETAILS
@@ -399,14 +421,14 @@ export const getBookingById = async (req, res) => {
   }
 }
 
-
 // ==========================================
-// 5. CANCEL CUSTOMER BOOKING
+// 5. CANCEL CUSTOMER BOOKING AND REFUND
 // ==========================================
 
 export const cancelBooking = async (req, res) => {
   try {
     const { id } = req.params
+    const { reason } = req.body || {}
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
@@ -427,30 +449,266 @@ export const cancelBooking = async (req, res) => {
       })
     }
 
-    if (booking.bookingStatus !== 'pending') {
+    if (booking.bookingStatus === 'cancelled') {
       return res.status(400).json({
         success: false,
-        message: 'Only pending bookings can currently be cancelled.',
+        message: 'This booking has already been cancelled.',
       })
     }
 
-    if (booking.paymentStatus === 'paid') {
+    if (booking.bookingStatus === 'completed') {
       return res.status(400).json({
         success: false,
-        message: 'A paid booking requires the refund process.',
+        message: 'Completed bookings cannot be cancelled.',
       })
     }
 
-    booking.bookingStatus = 'cancelled'
-    await booking.save()
+    if (booking.startTime <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Bookings cannot be cancelled after the scheduled start time.',
+      })
+    }
 
-    return res.status(200).json({
-      success: true,
-      message: 'Booking cancelled successfully.',
-      data: booking,
+    const cleanReason =
+      typeof reason === 'string' ? reason.trim().slice(0, 500) : ''
+
+    // --------------------------------------
+    // CASE 1: PENDING / UNPAID BOOKING
+    // --------------------------------------
+
+    if (
+      booking.bookingStatus === 'pending' &&
+      ['pending', 'failed'].includes(booking.paymentStatus)
+    ) {
+      const cancelledBooking = await Booking.findOneAndUpdate(
+        {
+          _id: id,
+          customer: req.user._id,
+          bookingStatus: 'pending',
+          paymentStatus: { $in: ['pending', 'failed'] },
+          startTime: { $gt: new Date() },
+        },
+        {
+          $set: {
+            bookingStatus: 'cancelled',
+            cancelledAt: new Date(),
+            cancellationReason: cleanReason,
+          },
+        },
+        { new: true }
+      )
+
+      if (!cancelledBooking) {
+        return res.status(409).json({
+          success: false,
+          message: 'Booking status changed. Please refresh and try again.',
+        })
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Unpaid booking cancelled successfully.',
+        data: {
+          booking: cancelledBooking,
+          refundStatus: 'not_required',
+        },
+      })
+    }
+
+    // --------------------------------------
+    // CASE 2: PAID / CONFIRMED BOOKING
+    // --------------------------------------
+
+    if (
+      booking.bookingStatus !== 'confirmed' ||
+      booking.paymentStatus !== 'paid'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'This booking is not eligible for cancellation.',
+      })
+    }
+
+    if (!booking.paymentId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Original payment reference is missing. Please contact support.',
+      })
+    }
+
+    const payment = await Payment.findOne({
+      booking: booking._id,
+      customer: req.user._id,
+      razorpayPaymentId: booking.paymentId,
+      status: 'successful',
+      refundStatus: 'not_requested',
     })
+
+    if (!payment) {
+      return res.status(409).json({
+        success: false,
+        message: 'Payment record not found or a refund has already been requested.',
+      })
+    }
+
+    const razorpay = getRazorpayInstance()
+
+    // Verify the original payment directly with Razorpay.
+    const razorpayPayment = await razorpay.payments.fetch(
+      payment.razorpayPaymentId
+    )
+
+    if (razorpayPayment.status !== 'captured') {
+      return res.status(400).json({
+        success: false,
+        message: 'The original payment is not captured. A refund cannot be initiated.',
+      })
+    }
+
+    // Atomically claim this refund request to prevent duplicate requests.
+    const claimedPayment = await Payment.findOneAndUpdate(
+      {
+        _id: payment._id,
+        status: 'successful',
+        refundStatus: 'not_requested',
+      },
+      {
+        $set: {
+          status: 'refund_pending',
+          refundStatus: 'pending',
+          refundAmount: payment.amount,
+          refundReceipt: `parkhub_${booking._id}`,
+        },
+      },
+      { new: true }
+    )
+
+    if (!claimedPayment) {
+      return res.status(409).json({
+        success: false,
+        message: 'A refund request is already being processed.',
+      })
+    }
+
+    // Atomically cancel the booking and mark refund as pending.
+    const cancelledBooking = await Booking.findOneAndUpdate(
+      {
+        _id: booking._id,
+        customer: req.user._id,
+        bookingStatus: 'confirmed',
+        paymentStatus: 'paid',
+        startTime: { $gt: new Date() },
+      },
+      {
+        $set: {
+          bookingStatus: 'cancelled',
+          paymentStatus: 'refund_pending',
+          cancelledAt: new Date(),
+          cancellationReason: cleanReason,
+        },
+      },
+      { new: true }
+    )
+
+    if (!cancelledBooking) {
+      await Payment.findByIdAndUpdate(payment._id, {
+        $set: {
+          status: 'successful',
+          refundStatus: 'not_requested',
+        },
+        $unset: {
+          refundAmount: 1,
+          refundReceipt: 1,
+        },
+      })
+
+      return res.status(409).json({
+        success: false,
+        message: 'Booking status changed. Please refresh and try again.',
+      })
+    }
+
+    try {
+      // Request a full refund through Razorpay.
+      const refund = await razorpay.payments.refund(
+        payment.razorpayPaymentId,
+        {
+          amount: Math.round(payment.amount * 100),
+          notes: {
+            bookingId: booking._id.toString(),
+            customerId: req.user._id.toString(),
+            reason: cleanReason || 'Customer requested cancellation',
+          },
+          receipt: `parkhub_${booking._id}`,
+        }
+      )
+
+      const refundProcessed = refund.status === 'processed'
+
+      await Payment.findByIdAndUpdate(payment._id, {
+        $set: {
+          refundId: refund.id,
+          refundStatus: refundProcessed ? 'processed' : 'pending',
+          status: refundProcessed ? 'refunded' : 'refund_pending',
+          refundedAt: refundProcessed ? new Date() : undefined,
+        },
+      })
+
+      if (refundProcessed) {
+        await Booking.findByIdAndUpdate(booking._id, {
+          $set: {
+            paymentStatus: 'refunded',
+          },
+        })
+      }
+
+      const updatedBooking = await Booking.findById(booking._id)
+
+      return res.status(200).json({
+        success: true,
+        message: refundProcessed
+          ? 'Booking cancelled and refund processed successfully.'
+          : 'Booking cancelled. Your refund request has been submitted and is being processed.',
+        data: {
+          booking: updatedBooking,
+          refund: {
+            refundId: refund.id,
+            amount: payment.amount,
+            status: refundProcessed ? 'processed' : 'pending',
+          },
+        },
+      })
+    } catch (refundError) {
+      console.error('Razorpay refund request error:', refundError)
+
+      // Do not claim that the refund succeeded.
+      // Keep the booking cancelled and flag the payment for investigation.
+      await Payment.findByIdAndUpdate(payment._id, {
+        $set: {
+          status: 'refund_failed',
+          refundStatus: 'failed',
+        },
+      })
+
+      return res.status(502).json({
+        success: false,
+        message: 'Booking was cancelled, but the refund could not be confirmed. Please contact support before retrying.',
+        data: {
+          bookingId: booking._id,
+          refundStatus: 'failed',
+        },
+      })
+    }
   } catch (error) {
     console.error('Cancel booking error:', error)
+
+    if (error.message === 'RAZORPAY_CREDENTIALS_MISSING') {
+      return res.status(500).json({
+        success: false,
+        message: 'Razorpay credentials are not configured.',
+      })
+    }
 
     return res.status(500).json({
       success: false,

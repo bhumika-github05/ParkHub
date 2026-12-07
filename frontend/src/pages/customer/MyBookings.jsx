@@ -10,6 +10,8 @@ import {
   AlertCircle,
   RefreshCw,
   TicketCheck,
+  Ban,
+  CheckCircle,
 } from 'lucide-react'
 
 import api from '../../services/api'
@@ -18,6 +20,9 @@ function MyBookings() {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+  const [actionType, setActionType] = useState('')
+  const [cancellingId, setCancellingId] = useState(null)
 
   const fetchBookings = async () => {
     try {
@@ -25,7 +30,6 @@ function MyBookings() {
       setError('')
 
       const response = await api.get('/bookings/my-bookings')
-
       const result = response.data
 
       const bookingList = Array.isArray(result)
@@ -36,7 +40,7 @@ function MyBookings() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Unable to load your bookings. Please try again.'
+          'Unable to load your bookings. Please try again.'
       )
     } finally {
       setLoading(false)
@@ -46,6 +50,50 @@ function MyBookings() {
   useEffect(() => {
     fetchBookings()
   }, [])
+
+  const handleCancelBooking = async (booking) => {
+    const isPaid = booking.paymentStatus === 'paid'
+
+    const confirmationMessage = isPaid
+      ? 'Are you sure you want to cancel this paid booking? A refund will be requested through Razorpay.'
+      : 'Are you sure you want to cancel this booking?'
+
+    if (!window.confirm(confirmationMessage)) {
+      return
+    }
+
+    try {
+      setCancellingId(booking._id)
+      setActionMessage('')
+      setActionType('')
+
+      const response = await api.patch(
+        `/bookings/${booking._id}/cancel`,
+        {
+          reason: 'Cancelled by customer',
+        }
+      )
+
+      setActionMessage(
+        response.data?.message || 'Booking cancelled successfully.'
+      )
+      setActionType('success')
+
+      await fetchBookings()
+    } catch (err) {
+      setActionMessage(
+        err.response?.data?.message ||
+          'Unable to cancel this booking. Please try again.'
+      )
+      setActionType('error')
+
+      // Refresh because a refund request may have failed
+      // after the booking was already marked as cancelled.
+      await fetchBookings()
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   const formatDate = (date) => {
     if (!date) return 'Not available'
@@ -60,13 +108,17 @@ function MyBookings() {
     switch (status?.toLowerCase()) {
       case 'confirmed':
       case 'paid':
+      case 'refunded':
+      case 'successful':
         return 'bg-green-100 text-green-700 dark:bg-green-500/10 dark:text-green-400'
 
       case 'pending':
+      case 'refund_pending':
         return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-400'
 
       case 'cancelled':
       case 'failed':
+      case 'refund_failed':
         return 'bg-red-100 text-red-700 dark:bg-red-500/10 dark:text-red-400'
 
       case 'completed':
@@ -74,6 +126,29 @@ function MyBookings() {
 
       default:
         return 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+    }
+  }
+
+  const canCancelBooking = (booking) => {
+    const eligibleStatus = ['pending', 'confirmed'].includes(
+      booking.bookingStatus
+    )
+
+    const futureBooking = new Date(booking.startTime) > new Date()
+
+    return eligibleStatus && futureBooking
+  }
+
+  const getRefundMessage = (paymentStatus) => {
+    switch (paymentStatus) {
+      case 'refund_pending':
+        return 'Your refund request is being processed by Razorpay.'
+
+      case 'refunded':
+        return 'Your refund has been processed.'
+
+      default:
+        return ''
     }
   }
 
@@ -101,14 +176,40 @@ function MyBookings() {
             disabled={loading}
             className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold transition hover:border-cyan-500 hover:text-cyan-500 dark:border-slate-700"
           >
-            <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw
+              size={17}
+              className={loading ? 'animate-spin' : ''}
+            />
             Refresh
           </button>
         </div>
 
+        {actionMessage && (
+          <div
+            className={`mb-6 flex items-start gap-3 rounded-xl border p-4 ${
+              actionType === 'success'
+                ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-400'
+                : 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'
+            }`}
+          >
+            {actionType === 'success' ? (
+              <CheckCircle size={21} className="mt-0.5 shrink-0" />
+            ) : (
+              <AlertCircle size={21} className="mt-0.5 shrink-0" />
+            )}
+
+            <p className="text-sm font-semibold">
+              {actionMessage}
+            </p>
+          </div>
+        )}
+
         {loading && (
           <div className="flex flex-col items-center justify-center py-20">
-            <LoaderCircle size={36} className="animate-spin text-cyan-500" />
+            <LoaderCircle
+              size={36}
+              className="animate-spin text-cyan-500"
+            />
             <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
               Loading your bookings...
             </p>
@@ -173,6 +274,8 @@ function MyBookings() {
             {bookings.map((booking) => {
               const location = booking.location || {}
               const slot = booking.slot || {}
+              const refundMessage = getRefundMessage(booking.paymentStatus)
+              const isCancelling = cancellingId === booking._id
 
               return (
                 <article
@@ -191,7 +294,9 @@ function MyBookings() {
                       </p>
                     </div>
 
-                    <span className={`rounded-full px-3 py-1.5 text-xs font-bold capitalize ${getStatusStyle(booking.bookingStatus)}`}>
+                    <span
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold capitalize ${getStatusStyle(booking.bookingStatus)}`}
+                    >
                       {booking.bookingStatus || 'Unknown'}
                     </span>
 
@@ -271,12 +376,48 @@ function MyBookings() {
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Payment Status
                       </p>
-                      <span className={`mt-2 inline-block rounded-full px-3 py-1.5 text-xs font-bold capitalize ${getStatusStyle(booking.paymentStatus)}`}>
-                        {booking.paymentStatus || 'Unknown'}
+                      <span
+                        className={`mt-2 inline-block rounded-full px-3 py-1.5 text-xs font-bold ${getStatusStyle(booking.paymentStatus)}`}
+                      >
+                        {booking.paymentStatus?.replaceAll('_', ' ') || 'Unknown'}
                       </span>
                     </div>
 
                   </div>
+
+                  {refundMessage && (
+                    <div className="mt-5 rounded-xl border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-300">
+                      {refundMessage}
+                    </div>
+                  )}
+
+                  {booking.bookingStatus === 'cancelled' && booking.cancellationReason && (
+                    <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                      Cancellation reason: {booking.cancellationReason}
+                    </p>
+                  )}
+
+                  {canCancelBooking(booking) && (
+                    <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700">
+                      <button
+                        onClick={() => handleCancelBooking(booking)}
+                        disabled={isCancelling || cancellingId !== null}
+                        className="flex items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isCancelling ? (
+                          <>
+                            <LoaderCircle size={17} className="animate-spin" />
+                            Cancelling...
+                          </>
+                        ) : (
+                          <>
+                            <Ban size={17} />
+                            Cancel Booking
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </article>
               )
             })}

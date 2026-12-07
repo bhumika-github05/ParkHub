@@ -44,7 +44,13 @@ const bookingSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed', 'refunded'],
+      enum: [
+        'pending',
+        'paid',
+        'failed',
+        'refund_pending',
+        'refunded',
+      ],
       default: 'pending',
     },
     paymentId: {
@@ -55,6 +61,18 @@ const bookingSchema = new mongoose.Schema(
       enum: ['pending', 'confirmed', 'cancelled', 'completed'],
       default: 'pending',
     },
+
+    // Cancellation information
+    cancelledAt: {
+      type: Date,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+
+    // Parking session information
     checkedInAt: {
       type: Date,
     },
@@ -65,7 +83,6 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 )
 
-// Helps find bookings for a particular slot and time period
 bookingSchema.index({ slot: 1, startTime: 1, endTime: 1 })
 
 const Booking = mongoose.model('Booking', bookingSchema)

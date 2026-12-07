@@ -20,7 +20,7 @@ import BookingEmptyState from '../components/BookingEmptyState'
 function Dashboard() {
   const navigate = useNavigate()
 
-  const [userName, setUserName] = useState('Customer')
+  const [userName, setUserName] = useState('')
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -40,6 +40,7 @@ function Dashboard() {
         const profileResult = profileResponse.data
         const profile =
           profileResult.user ||
+          profileResult.data?.user ||
           profileResult.data ||
           profileResult
 
@@ -61,9 +62,10 @@ function Dashboard() {
         setBookings(bookingList)
       } catch (err) {
         console.error('Dashboard data error:', err)
+
         setError(
           err.response?.data?.message ||
-          'Unable to load dashboard information.'
+            'Unable to load dashboard information.'
         )
       } finally {
         setLoading(false)
@@ -173,10 +175,19 @@ function Dashboard() {
     <div className="min-h-screen px-5 py-8 text-slate-900 transition-colors duration-300 dark:text-white sm:px-8 lg:px-10">
 
       {/* Welcome Section */}
-      <DashboardWelcome
-        userName={userName}
-        onFindParking={() => navigate('/find-parking')}
-      />
+      {loading ? (
+        <section className="mb-9 animate-pulse">
+          <div className="mb-3 h-4 w-40 rounded bg-slate-200 dark:bg-[#102b40]" />
+          <div className="h-10 w-72 max-w-full rounded-lg bg-slate-200 dark:bg-[#102b40]" />
+          <div className="mt-4 h-4 w-96 max-w-full rounded bg-slate-200 dark:bg-[#102b40]" />
+          <div className="mt-8 h-72 rounded-3xl bg-slate-200 dark:bg-[#102b40]" />
+        </section>
+      ) : (
+        <DashboardWelcome
+          userName={userName || 'Customer'}
+          onFindParking={() => navigate('/find-parking')}
+        />
+      )}
 
       {/* Statistics Section */}
       <section className="mb-9">

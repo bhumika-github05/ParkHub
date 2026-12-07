@@ -37,11 +37,36 @@ const paymentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['created', 'pending', 'successful', 'failed', 'refunded'],
+      enum: [
+        'created',
+        'pending',
+        'successful',
+        'failed',
+        'refund_pending',
+        'refunded',
+        'refund_failed',
+      ],
       default: 'created',
     },
+
+    // Refund information
     refundId: {
       type: String,
+    },
+    refundAmount: {
+      type: Number,
+      min: 0,
+    },
+    refundStatus: {
+      type: String,
+      enum: ['not_requested', 'pending', 'processed', 'failed'],
+      default: 'not_requested',
+    },
+    refundReceipt: {
+      type: String,
+    },
+    refundedAt: {
+      type: Date,
     },
   },
   { timestamps: true }
