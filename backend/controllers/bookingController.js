@@ -473,9 +473,7 @@ export const cancelBooking = async (req, res) => {
     const cleanReason =
       typeof reason === 'string' ? reason.trim().slice(0, 500) : ''
 
-    // --------------------------------------
     // CASE 1: PENDING / UNPAID BOOKING
-    // --------------------------------------
 
     if (
       booking.bookingStatus === 'pending' &&
@@ -516,9 +514,7 @@ export const cancelBooking = async (req, res) => {
       })
     }
 
-    // --------------------------------------
     // CASE 2: PAID / CONFIRMED BOOKING
-    // --------------------------------------
 
     if (
       booking.bookingStatus !== 'confirmed' ||
@@ -537,12 +533,26 @@ export const cancelBooking = async (req, res) => {
       })
     }
 
+    // FIX: Accept older payment documents without refundStatus.
+
     const payment = await Payment.findOne({
       booking: booking._id,
       customer: req.user._id,
       razorpayPaymentId: booking.paymentId,
       status: 'successful',
-      refundStatus: 'not_requested',
+      $or: [
+        { refundStatus: 'not_requested' },
+        { refundStatus: { $exists: false } },
+      ],
+    })
+
+    console.log('Refund lookup:', {
+      bookingId: booking._id.toString(),
+      customerId: req.user._id.toString(),
+      bookingPaymentId: booking.paymentId,
+      paymentFound: Boolean(payment),
+      paymentStatus: payment?.status,
+      refundStatus: payment?.refundStatus,
     })
 
     if (!payment) {
@@ -554,7 +564,6 @@ export const cancelBooking = async (req, res) => {
 
     const razorpay = getRazorpayInstance()
 
-    // Verify the original payment directly with Razorpay.
     const razorpayPayment = await razorpay.payments.fetch(
       payment.razorpayPaymentId
     )
@@ -566,12 +575,16 @@ export const cancelBooking = async (req, res) => {
       })
     }
 
-    // Atomically claim this refund request to prevent duplicate requests.
+    // Atomically claim the refund request.
+
     const claimedPayment = await Payment.findOneAndUpdate(
       {
         _id: payment._id,
         status: 'successful',
-        refundStatus: 'not_requested',
+        $or: [
+          { refundStatus: 'not_requested' },
+          { refundStatus: { $exists: false } },
+        ],
       },
       {
         $set: {
@@ -591,7 +604,8 @@ export const cancelBooking = async (req, res) => {
       })
     }
 
-    // Atomically cancel the booking and mark refund as pending.
+    // Cancel booking and mark refund as pending.
+
     const cancelledBooking = await Booking.findOneAndUpdate(
       {
         _id: booking._id,
@@ -630,7 +644,6 @@ export const cancelBooking = async (req, res) => {
     }
 
     try {
-      // Request a full refund through Razorpay.
       const refund = await razorpay.payments.refund(
         payment.razorpayPaymentId,
         {
@@ -651,7 +664,7 @@ export const cancelBooking = async (req, res) => {
           refundId: refund.id,
           refundStatus: refundProcessed ? 'processed' : 'pending',
           status: refundProcessed ? 'refunded' : 'refund_pending',
-          refundedAt: refundProcessed ? new Date() : undefined,
+          ...(refundProcessed ? { refundedAt: new Date() } : {}),
         },
       })
 
@@ -680,10 +693,13 @@ export const cancelBooking = async (req, res) => {
         },
       })
     } catch (refundError) {
-      console.error('Razorpay refund request error:', refundError)
+      console.error('Razorpay refund diagnostic:', {
+        message: refundError.message,
+        statusCode: refundError.statusCode,
+        error: refundError.error,
+        response: refundError.response?.data,
+      })
 
-      // Do not claim that the refund succeeded.
-      // Keep the booking cancelled and flag the payment for investigation.
       await Payment.findByIdAndUpdate(payment._id, {
         $set: {
           status: 'refund_failed',

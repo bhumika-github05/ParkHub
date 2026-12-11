@@ -12,6 +12,7 @@ import parkingLocationRoutes from './routes/parkingLocationRoutes.js'
 import parkingSlotRoutes from './routes/parkingSlotRoutes.js'
 import bookingRoutes from './routes/bookingRoutes.js'
 import paymentRoutes from './routes/paymentRoutes.js'
+import webhookRoutes from './routes/webhookRoutes.js'
 
 dotenv.config()
 
@@ -23,7 +24,6 @@ const app = express()
 
 app.use(helmet())
 
-// Allow requests from React frontend
 app.use(
   cors({
     origin: 'http://localhost:5173',
@@ -32,22 +32,22 @@ app.use(
   })
 )
 
-// Parse incoming JSON data
+// ==========================================
+// RAZORPAY WEBHOOK
+// Must come before express.json()
+// ==========================================
+
+app.use(
+  '/api/webhooks/razorpay',
+  express.raw({ type: 'application/json' }),
+  webhookRoutes
+)
+
+// ==========================================
+// JSON MIDDLEWARE
+// ==========================================
+
 app.use(express.json())
-
-// ==========================================
-// API ROUTES
-// ==========================================
-
-app.use('/api/auth', authRoutes)
-
-app.use('/api/parking-locations', parkingLocationRoutes)
-
-app.use('/api/parking-slots', parkingSlotRoutes)
-
-app.use('/api/bookings', bookingRoutes)
-
-app.use('/api/payments', paymentRoutes)
 
 // ==========================================
 // RATE LIMITING
@@ -61,6 +61,16 @@ const limiter = rateLimit({
 })
 
 app.use('/api', limiter)
+
+// ==========================================
+// API ROUTES
+// ==========================================
+
+app.use('/api/auth', authRoutes)
+app.use('/api/parking-locations', parkingLocationRoutes)
+app.use('/api/parking-slots', parkingSlotRoutes)
+app.use('/api/bookings', bookingRoutes)
+app.use('/api/payments', paymentRoutes)
 
 // ==========================================
 // WELCOME ROUTE
@@ -86,7 +96,7 @@ app.get('/api/health', (req, res) => {
 })
 
 // ==========================================
-// HANDLE UNKNOWN ROUTES
+// UNKNOWN ROUTES
 // ==========================================
 
 app.use((req, res) => {
